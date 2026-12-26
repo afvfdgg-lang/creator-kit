@@ -1,0 +1,206 @@
+<!doctype html><html lang="hi-Latn"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.json"><title>Creator Kit</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#000;color:#f7f4e8;font:15px/1.5 system-ui,sans-serif}
+main{max-width:560px;margin:auto;padding:16px 16px 90px}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+h1{margin:0;font-size:1.5rem}h1:before{content:"▶ ";color:#ffd400}h2{font-size:1.15rem;margin:22px 0 8px}
+.card{background:#141414;border:1px solid #2b2b2b;border-radius:16px;padding:14px;margin-bottom:12px;overflow-wrap:anywhere;white-space:pre-line}
+button,input,textarea,select,.btn{font:inherit;border-radius:12px;padding:11px;width:100%;margin-top:8px}
+input,textarea,select{background:#0b0b0b;color:#fff;border:1px solid #333}
+button,.btn{display:block;text-align:center;text-decoration:none;border:0;background:#ffd400;color:#000;font-weight:700}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#0d0d0d;border-top:1px solid #2b2b2b;padding:6px}
+nav button{background:none;color:#aaa;margin:0;padding:10px 2px;font-size:13px}nav button.on{color:#ffd400}
+img{max-width:100%;border-radius:12px;display:block;margin:6px auto}[hidden]{display:none!important}
+.hero{background:linear-gradient(135deg,#ffd400,#ff8a00 60%,#e11d2e);color:#000;border-radius:22px;padding:18px;display:flex;gap:14px;align-items:center;margin-bottom:14px}
+.hero img{width:72px;margin:0}.hero b{font-size:1.25rem;display:block}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid button{margin:0;background:#151515;color:#fff;border:1px solid #4a3d00;min-height:76px}
+nav button{font-size:12px}
+</style></head><body><main>
+<header><h1>Creator Kit</h1><b id="cr"></b></header>
+<div id="view"><div class="card">Load ho raha hai...</div></div><p style="text-align:center;color:#999;margin:28px 0 0">by thermal creates</p></main><nav id="nav" hidden></nav>
+<script type="module">
+const V="https://www.gstatic.com/firebasejs/13.5.1/";
+const {initializeApp}=await import(V+"firebase-app.js"),A=await import(V+"firebase-auth.js"),F=await import(V+"firebase-firestore.js");
+const app=initializeApp({apiKey:"AIzaSyDKzAmj89iOjs_EWurkC9Nl8_OXTmPkEms",authDomain:"creator-kit-7abb8.firebaseapp.com",projectId:"creator-kit-7abb8",appId:"1:813693706666:web:dbc8798abe650774a64bd3"});
+const auth=A.getAuth(app),db=F.getFirestore(app),$=i=>document.getElementById(i),view=$("view");
+let U,me,cfg={},admin=false,tab="Home",seen=new Set();
+const ref=(...p)=>F.doc(db,...p),col=c=>F.collection(db,c),now=()=>Date.now();
+const list=async(c,k,v)=>(await F.getDocs(k?F.query(col(c),F.where(k,"==",v)):col(c))).docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.at||0)-(a.at||0));
+function el(t,text,parent=view,cls){const e=document.createElement(t);if(text!=null)e.textContent=text;if(cls)e.className=cls;parent.append(e);return e}
+const card=t=>el("div",t,view,"card"),h=t=>el("h2",t);
+const inp=(ph,val="",p=view,t="input")=>{const e=el(t,null,p);e.placeholder=ph;e.value=val;return e};
+const file=p=>{const e=el("input",null,p);e.type="file";e.accept="image/*";return e};
+function btn(t,fn,p=view){const b=el("button",t,p);b.onclick=async()=>{b.disabled=true;try{await fn()}catch(e){alert("Nahi hua: "+(e.code||e.message))}b.disabled=false};return b}
+function link(t,u,p=view){if(!/^https:\/\//.test(u||""))return;const a=el("a",t,p,"btn");a.href=u;a.target="_blank";a.rel="noopener";return a}
+function pic(src,p){const i=el("img",null,p);i.src=src;i.alt="";return i}
+const shrink=async f=>{const b=await createImageBitmap(f),s=Math.min(1,800/Math.max(b.width,b.height)),c=document.createElement("canvas");c.width=b.width*s;c.height=b.height*s;c.getContext("2d").drawImage(b,0,0,c.width,c.height);return c.toDataURL("image/jpeg",.85)};
+const need=v=>{if(!v)throw Error("sab box bharo")};
+async function liveAds(){return (await list("ads","status","approved")).filter(a=>a.until>now()).sort(()=>Math.random()-.5).sort((a,b)=>!!b.featured-!!a.featured)}
+async function showAds(box=view,n=3){for(const a of (await liveAds()).slice(0,n))adCard(a,box)}
+function adCard(a,box){
+  const c=el("div","Sponsored: "+a.title,box,"card"),click=()=>F.updateDoc(ref("ads",a.id),{clicks:F.increment(1)}).catch(()=>{});
+  if(a.img){const i=pic(a.img,c);if(/^https:\/\//.test(a.url))i.onclick=()=>{click();window.open(a.url,"_blank","noopener")}}
+  const id=(a.video||"").match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/)?.[1];
+  if(id){const fr=el("iframe",null,c);fr.src="https://www.youtube.com/embed/"+id;fr.title=a.title;fr.allow="encrypted-media; picture-in-picture; fullscreen";fr.referrerPolicy="strict-origin-when-cross-origin";fr.style.cssText="width:100%;aspect-ratio:16/9;border:0;border-radius:12px"}
+  const l=link(id?"Website kholo":"Kholo",a.url,c);
+  if(l)l.onclick=click;
+  if(!seen.has(a.id)){seen.add(a.id);F.updateDoc(ref("ads",a.id),{views:F.increment(1)}).catch(()=>{})}
+ if(a.wa)link("Advertiser se WhatsApp par baat karo","https://wa.me/"+a.wa,c);
+ const panel=el("div",null,c);let open=false;
+ btn("Ad report karo",()=>report("Ad: "+a.title),c);
+ btn("Comments",async()=>{open=!open;panel.textContent="";if(open)await comments(a.id,panel)},c);
+}
+async function report(what){const why=prompt("Report kyu kar rahe ho?");if(!why)return;await F.addDoc(col("reports"),{uid:U.uid,email:U.email,what,why:why.slice(0,300),at:now()});alert("Report admin ko chali gayi")}
+async function comments(ad,p){
+ p.textContent="";const all=(await list("comments","ad",ad)).reverse();
+ const send=(parent,i)=>async()=>{need(i.value.trim());await F.addDoc(col("comments"),{ad,parent,uid:U.uid,name:me.name,text:i.value.slice(0,300),at:now()});await comments(ad,p)};
+ const row=(m,box)=>{const d=el("div",m.name+": "+m.text,box,"card");if(admin||m.uid==U.uid)btn("Delete",async()=>{await F.deleteDoc(ref("comments",m.id));await comments(ad,p)},d);if(m.uid!=U.uid)btn("Report",()=>report("Comment by "+m.name+": "+m.text),d);return d};
+ all.filter(m=>!m.parent).forEach(m=>{const d=row(m,p);all.filter(r=>r.parent==m.id).forEach(r=>row(r,d));const i=inp("Reply likho","",d);btn("Reply",send(m.id,i),d)});
+ const i=inp("Comment likho","",p);btn("Comment karo",send("",i),p);
+}
+let model;
+async function ai(parts){
+ if(!model){
+  const M=await import(V+"firebase-ai.js");
+  if(cfg.site){const C=await import(V+"firebase-app-check.js");C.initializeAppCheck(app,{provider:new C.ReCaptchaEnterpriseProvider(cfg.site),isTokenAutoRefreshEnabled:true})}
+  model=M.getGenerativeModel(M.getAI(app,{backend:new M.GoogleAIBackend()}),{model:"gemini-4-hydrogen"});
+ }
+ return (await model.generateContent(parts)).response.text();
+}
+const CATS=["Gaming","Comedy","Education","Tech","Vlog","Cooking","Fitness","Motivation","Kahani","Art aur Drawing","News","Business"];
+const TOOLS={
+"30 din ka video plan":"30 din ka video plan do. Har din: title aur ek line idea.",
+"Thumbnail check":"Is thumbnail ko 10 mein score do. Kya dikkat hai (text, rang, contrast, chehra ya focus, bheed) aur har dikkat ko kaise sudharein, saaf batao.",
+"Viral hooks":"Video ke pehle 3 second ke 10 hooks do. Jhootha clickbait nahi.",
+"Title aur thumbnail text":"10 title aur har ek ke liye 2-4 shabd ka thumbnail text do.",
+"Poori script":"Hook, main hissa aur ant ke saath video script likho.",
+"Description aur hashtags":"YouTube description, chapter titles aur 10 hashtags do. Time khud mat banao.",
+"Comment reply":"In comments ke dostana jawab suggest karo.",
+"Channel naam aur bio":"10 channel naam aur 3 bio do."};
+const COST=[3,1,2,2,4,1,1,1],cost=n=>COST[Object.keys(TOOLS).indexOf(n)];
+let pick={cat:CATS[0],tool:Object.keys(TOOLS)[0],out:""};
+const select=(opts,val,fn)=>{const s=el("select");opts.forEach(o=>el("option",o,s));s.value=val;s.onchange=()=>fn(s.value);return s};
+const pages={
+async Studio(){
+ await showAds(view,1);h("Creator Studio");el("p","Apni category chuno");select(CATS,pick.cat,v=>pick.cat=v);
+ el("p","Kya banana hai");select(Object.keys(TOOLS),pick.tool,v=>{pick.tool=v;pick.out="";render()});
+ const img=pick.tool=="Thumbnail check",f=img&&file(view),t=inp(img?"Video ka topic":"Topic ya details likho","",view,"textarea");
+ card(`Is feature ka daam: ${cost(pick.tool)} credit. `+"Aapka text aur image Google AI ko jaata hai, isliye private cheez mat daalo.");
+ let out;
+ btn(`Banao (${cost(pick.tool)} credit)`,async()=>{
+  if(img)need(f.files[0]);
+  const k=cost(pick.tool);if(me.credits<k)return alert("Credits kam hain. Credits tab se kharido.");
+  const parts=[`Tum YouTube coach ho. Category: ${pick.cat}. ${TOOLS[pick.tool]} Simple Hinglish, plain text, markdown nahi.\nDetails: ${t.value}`];
+  if(img)parts.push({inlineData:{mimeType:"image/jpeg",data:(await shrink(f.files[0])).split(",")[1]}});
+  out.hidden=false;out.textContent="AI soch raha hai...";
+  try{pick.out=await ai(parts)}catch(e){out.textContent="AI jawab nahi de paya, credit nahi kata.\n"+e.message;return}
+  await F.updateDoc(ref("users",U.uid),{credits:F.increment(-k)});me.credits-=k;$("cr").textContent=me.credits+" credits";
+  out.textContent=pick.out;
+  localStorage.setItem(key,JSON.stringify([{tool:pick.tool,text:pick.out},...old].slice(0,5)));
+  adBox.textContent="";await showAds(adBox,1);
+ });
+ out=card(pick.out);out.hidden=!pick.out;
+ const adBox=el("div"),key="h_"+U.uid,old=JSON.parse(localStorage.getItem(key)||"[]");
+ if(old.length){h("Pichhle results");old.forEach(x=>{const d=el("details",null,view,"card");el("summary",x.tool,d);el("div",x.text,d)})}
+ btn("Result copy karo",async()=>{need(pick.out);await navigator.clipboard.writeText(pick.out);alert("Copy ho gaya")});
+ btn("WhatsApp par bhejo",async()=>{need(pick.out);location.href="https://wa.me/?text="+encodeURIComponent(pick.out)});
+},
+async Home(){
+ const hero=el("div",null,view,"hero");pic("icon-192.png",hero);const tx=el("div",null,hero);el("b","Namaste "+me.name,tx);el("span",me.credits+" credits bache hain",tx);
+ h("Quick tools");const g=el("div",null,view,"grid");Object.keys(TOOLS).forEach(n=>btn(`${n} (${cost(n)})`,async()=>{pick.tool=n;pick.out="";tab="Studio";await render()},g));
+ await showAds();
+ h("Notifications");const n=await list("notes");n.slice(0,10).forEach(x=>card(x.text));if(!n.length)card("Abhi koi notification nahi.");
+ link("Instagram",cfg.insta);link("YouTube",cfg.yt);
+ btn("Logout",()=>A.signOut(auth));
+},
+async Watch(){
+ h("Videos dekho");const v=(await liveAds()).filter(a=>a.video);v.forEach(a=>adCard(a,view));if(!v.length)card("Abhi koi video nahi hai.");
+},
+async Credits(){
+ await showAds(view,1);h("Plans");const plans=await list("plans");if(!plans.length)card("Abhi koi plan nahi.");
+ const box=el("div");
+ plans.forEach(p=>btn(`${p.name}: ₹${p.price} mein ${p.credits} credits`,()=>{
+  box.textContent="";if(!cfg.qr&&!cfg.upi){el("div","Payment abhi band hai.",box,"card");return}
+  const c=el("div",`₹${p.price} bhejo, phir 12 ank ka UTR likho.\n${cfg.upi||""}`,box,"card");
+  if(cfg.qr)pic(cfg.qr,c);const u=inp("UTR number","",c);
+  btn("Payment bhej di",async()=>{need(/^\d{12}$/.test(u.value));await F.setDoc(ref("payments",u.value),{uid:U.uid,email:U.email,price:p.price,credits:p.credits,status:"pending",at:now()});alert("Request chali gayi");render()},c);
+  c.scrollIntoView();
+ }));
+ view.append(box);
+ h("Meri payments");(await list("payments","uid",U.uid)).forEach(x=>card(`₹${x.price}, ${x.credits} credits: ${x.status}\nUTR ${x.id}`));
+},
+async Ads(){
+ h("Apna ad chalao");card(`Rate card (credits per din)\nBanner ad: ${cfg.rate||10}\nVideo ad: ${cfg.vrate||15}\nFeatured: 2 guna\nAdmin ke approve karne par credits kat-te hain.`);
+ const t=inp("Ad ka title"),u=inp("Website link (https://)"),v=inp("YouTube video link (optional)"),d=inp("Kitne din","1"),w=inp("Aapka WhatsApp, 91 ke saath (optional, sabko dikhega)"),f=file(view),ft=select(["Normal ad","Featured ad (sabse upar, 2 guna credits)"],"Normal ad",()=>{});
+ btn("Approval ke liye bhejo",async()=>{const days=parseInt(d.value);need(t.value&&days>0&&/^https:\/\//.test(u.value));
+  await F.addDoc(col("ads"),{uid:U.uid,title:t.value,url:u.value,video:v.value,wa:w.value.replace(/\D/g,""),days,img:f.files[0]?await shrink(f.files[0]):"",status:"pending",featured:ft.selectedIndex==1,views:0,clicks:0,until:0,at:now()});alert("Bhej diya");render()});
+ h("Meri ad analysis");(await list("ads","uid",U.uid)).forEach(a=>card(`${a.title}: ${a.status}\nViews ${a.views}, clicks ${a.clicks}, click rate ${a.views?(a.clicks*100/a.views).toFixed(1):0}%${a.until?"\nKhatam: "+new Date(a.until).toLocaleDateString("en-IN"):""}`));
+},
+async Help(){
+ h("Contact karo");
+ if(cfg.wa)link("WhatsApp par baat karo","https://wa.me/"+cfg.wa);
+ link("Instagram",cfg.insta);link("YouTube",cfg.yt);link(cfg.on||"Aur link",cfg.ou);
+ h("Help aur support");
+ (await list("msgs","uid",U.uid)).reverse().forEach(m=>card((m.from=="admin"?"Support: ":"Aap: ")+m.text));
+ const t=inp("Apni dikkat likho","",view,"textarea");
+ btn("Bhejo",async()=>{need(t.value);await F.addDoc(col("msgs"),{uid:U.uid,email:U.email,from:"user",text:t.value,at:now()});render()});
+},
+async Admin(){
+ const [users,pays,ads,msgs,plans]=await Promise.all(["users","payments","ads","msgs","plans"].map(c=>list(c)));
+ card(`Users ${users.length}\nKamai ₹${pays.filter(p=>p.status=="approved").reduce((s,p)=>s+p.price,0)}\nTotal ad views ${ads.reduce((s,a)=>s+a.views,0)}, clicks ${ads.reduce((s,a)=>s+a.clicks,0)}`);
+ h("Payment requests");
+ pays.filter(p=>p.status=="pending").forEach(p=>{const c=card(`${p.email}\n₹${p.price}, ${p.credits} credits\nUTR ${p.id}`);
+  const set=async ok=>{const b=F.writeBatch(db);b.update(ref("payments",p.id),{status:ok?"approved":"rejected"});if(ok)b.update(ref("users",p.uid),{credits:F.increment(p.credits)});await b.commit();render()};
+  btn("Paisa mil gaya, approve",()=>set(true),c);btn("Reject",()=>set(false),c)});
+ h("Ad requests aur analysis");
+ ads.forEach(a=>{const c=card(`${a.featured?"FEATURED: ":""}${a.title} (${a.status}), ${a.days} din\n${a.url}\n${a.video||""}\nViews ${a.views}, clicks ${a.clicks}`);if(a.img)pic(a.img,c);
+  if(a.status=="pending")btn("Approve",async()=>{const cost=a.days*(a.video?cfg.vrate||15:cfg.rate||10)*(a.featured?2:1),us=users.find(x=>x.id==a.uid);if(!us||us.credits<cost)return alert("User ke credits kam hain");
+   const b=F.writeBatch(db);b.update(ref("users",a.uid),{credits:F.increment(-cost)});b.update(ref("ads",a.id),{status:"approved",until:now()+a.days*864e5});await b.commit();render()},c);
+  if(a.status=="approved")btn("1 din free badhao",async()=>{await F.updateDoc(ref("ads",a.id),{until:Math.max(a.until,now())+864e5});render()},c);
+  btn("Delete",async()=>{if(confirm("Ad delete karein?")){await F.deleteDoc(ref("ads",a.id));render()}},c)});
+ h("Plans");const pn=inp("Plan ka naam"),pp=inp("Daam ₹"),pc=inp("Credits");
+ btn("Plan add karo",async()=>{need(pn.value&&+pp.value>0&&+pc.value>0);await F.addDoc(col("plans"),{name:pn.value,price:+pp.value,credits:+pc.value,at:now()});render()});
+ plans.forEach(p=>btn(`Delete: ${p.name} ₹${p.price}`,async()=>{await F.deleteDoc(ref("plans",p.id));render()}));
+ h("Settings");const up=inp("UPI ID",cfg.upi),ig=inp("Instagram link (https://)",cfg.insta),yt=inp("YouTube link (https://)",cfg.yt),sk=inp("App Check site key",cfg.site),wa=inp("WhatsApp number, 91 ke saath",cfg.wa),on=inp("Extra button ka naam",cfg.on),ou=inp("Extra button ka link (https://)",cfg.ou),rt=inp("Banner ad rate, credits per din",cfg.rate||10),vr=inp("Video ad rate, credits per din",cfg.vrate||15);
+ el("p","Naya QR chuno:");const q=file(view);
+ const save=async x=>{await F.setDoc(ref("config","main"),x,{merge:true});Object.assign(cfg,x);render()};
+ btn("Settings save karo",async()=>save({upi:up.value,insta:ig.value,yt:yt.value,site:sk.value.trim(),wa:wa.value.replace(/\D/g,""),on:on.value,ou:ou.value.trim(),rate:+rt.value||10,vrate:+vr.value||15,...(q.files[0]&&{qr:await shrink(q.files[0])})}));
+ if(cfg.qr){pic(cfg.qr,view);btn("QR hatao",()=>save({qr:""}))}
+ h("Notification bhejo");const nt=inp("Message","",view,"textarea");
+ btn("Sabko bhejo",async()=>{need(nt.value);await F.addDoc(col("notes"),{text:nt.value,at:now()});render()});
+ h("Reports");const rs=await list("reports");if(!rs.length)card("Koi report nahi.");
+ rs.forEach(x=>{const c=card(`${x.email}\n${x.what}\nWajah: ${x.why}`);btn("Ho gaya, hatao",async()=>{await F.deleteDoc(ref("reports",x.id));render()},c)});
+ h("Saare comments");const cm=await list("comments");cm.forEach(x=>{const c=card(`${x.name} (${ads.find(a=>a.id==x.ad)?.title||"ad hat gaya"}): ${x.text}`);btn("Delete",async()=>{await F.deleteDoc(ref("comments",x.id));render()},c)});
+ h("Support messages");
+ [...new Set(msgs.map(m=>m.uid))].forEach(id=>{const t=msgs.filter(m=>m.uid==id).reverse(),c=card(t.find(m=>m.email)?.email+"\n"+t.map(m=>m.from+": "+m.text).join("\n")),r=inp("Jawab","",c);
+  btn("Reply",async()=>{need(r.value);await F.addDoc(col("msgs"),{uid:id,from:"admin",text:r.value,at:now()});render()},c)});
+ h("Users");
+ const find=inp("User ka naam ya email khojo"),cards=[];find.oninput=()=>cards.forEach(c=>c.hidden=!c.textContent.toLowerCase().includes(find.value.toLowerCase()));
+ users.forEach(x=>{const c=card(`${x.name}\n${x.email}\nCredits ${x.credits}, logins ${x.logins}${x.banned?"\nBANNED":""}`),n=inp("Credits, jaise 20 ya -5","",c);cards.push(c);
+  const up=async d=>{await F.updateDoc(ref("users",x.id),d);render()};
+  btn("Credits badlo",async()=>{need(+n.value);await up({credits:F.increment(+n.value)})},c);
+  btn(x.banned?"Ban hatao":"Ban karo",()=>up({banned:!x.banned}),c)});
+}};
+async function render(){
+ me=(await F.getDoc(ref("users",U.uid))).data();$("cr").textContent=me.credits+" credits";view.textContent="";
+ if(me.banned){$("nav").hidden=true;card("Aapka account band hai.");btn("Logout",()=>A.signOut(auth));return}
+ $("nav").hidden=false;
+ [...$("nav").children].forEach(b=>b.className=b.textContent==tab?"on":"");
+ try{await pages[tab]()}catch(e){card("Load nahi hua: "+(e.code||e.message))}
+}
+A.onAuthStateChanged(auth,async u=>{
+ U=u;view.textContent="";$("nav").textContent="";$("nav").hidden=true;$("cr").textContent="";tab="Home";admin=false;
+ if(!u){card("YouTube creators ke liye.\nLogin karne par aapka naam, email, login, payment, ad, comment, report aur support chat app ke admin ko dikhte hain. Comments sab users ko dikhte hain.");btn("Google se login karo",()=>A.signInWithPopup(auth,new A.GoogleAuthProvider()));return}
+ try{
+  const r=ref("users",u.uid),s=await F.getDoc(r);
+  await F.setDoc(r,{name:u.displayName,email:u.email,logins:F.increment(1),last:now(),...(!s.exists()&&{credits:10,banned:false})},{merge:true});
+  cfg=(await F.getDoc(ref("config","main"))).data()||{};
+  try{await F.getDocs(col("users"));admin=true}catch(e){}
+  ["Home","Studio","Watch","Credits","Ads","Help",...(admin?["Admin"]:[])].forEach(n=>{const b=el("button",n,$("nav"));b.onclick=()=>{tab=n;render()}});
+  await render();
+ }catch(e){card("Error: "+(e.code||e.message))}
+});
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
+</script></body></html>

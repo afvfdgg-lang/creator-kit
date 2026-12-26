@@ -1,0 +1,52 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null; }
+    function admin() {
+      return signed() && request.auth.token.email == 'APNA_EMAIL@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+    function own(id) { return signed() && request.auth.uid == id; }
+    function ok() {
+      return signed() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('banned', false) == false;
+    }
+    match /users/{id} {
+      allow read: if admin() || own(id);
+      allow create: if own(id) && request.resource.data.credits == 10;
+      allow update: if admin() || (own(id) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['banned'])
+        && (request.resource.data.credits == resource.data.credits
+          || (resource.data.credits - request.resource.data.credits in [1,2,3,4] && request.resource.data.credits >= 0)));
+    }
+    match /config/{id} { allow read: if signed(); allow write: if admin(); }
+    match /plans/{id} { allow read: if signed(); allow write: if admin(); }
+    match /notes/{id} { allow read: if signed(); allow write: if admin(); }
+    match /payments/{id} {
+      allow read: if admin() || (signed() && resource.data.uid == request.auth.uid);
+      allow create: if ok() && request.resource.data.uid == request.auth.uid && request.resource.data.status == 'pending';
+      allow update, delete: if admin();
+    }
+    match /msgs/{id} {
+      allow read: if admin() || (signed() && resource.data.uid == request.auth.uid);
+      allow create: if admin() || (ok() && request.resource.data.uid == request.auth.uid && request.resource.data.from == 'user');
+    }
+    match /comments/{id} {
+      allow read: if signed();
+      allow create: if ok() && request.resource.data.uid == request.auth.uid && request.resource.data.text.size() <= 300;
+      allow delete: if admin() || (signed() && resource.data.uid == request.auth.uid);
+    }
+    match /reports/{id} {
+      allow read, delete: if admin();
+      allow create: if ok() && request.resource.data.uid == request.auth.uid;
+    }
+    match /ads/{id} {
+      allow read: if admin() || (signed() && (resource.data.status == 'approved' || resource.data.uid == request.auth.uid));
+      allow create: if ok() && request.resource.data.uid == request.auth.uid && request.resource.data.status == 'pending'
+        && request.resource.data.views == 0 && request.resource.data.clicks == 0;
+      allow update: if admin() || (ok() && resource.data.status == 'approved'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['views','clicks'])
+        && request.resource.data.views - resource.data.views in [0,1]
+        && request.resource.data.clicks - resource.data.clicks in [0,1]);
+      allow delete: if admin();
+    }
+  }
+}
